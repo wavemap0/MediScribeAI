@@ -97,7 +97,17 @@ export const insertPatientSchema = createInsertSchema(patients).omit({
 export type InsertPatient = z.infer<typeof insertPatientSchema>;
 export type Patient = typeof patients.$inferSelect;
 
-// Visit schemas
+// Visit schemas - API input type (strings from JSON)
+export const insertVisitApiSchema = z.object({
+  patientId: z.string(),
+  providerId: z.string(),
+  visitDate: z.string(),
+  visitType: z.string(),
+  status: z.string().optional(),
+  chiefComplaint: z.string().optional(),
+});
+
+// Visit schemas - internal type (with Date objects)
 export const insertVisitSchema = createInsertSchema(visits).omit({
   id: true,
   createdAt: true,
@@ -106,7 +116,18 @@ export const insertVisitSchema = createInsertSchema(visits).omit({
 export type InsertVisit = z.infer<typeof insertVisitSchema>;
 export type Visit = typeof visits.$inferSelect;
 
-// Dictation session schemas
+// Dictation session schemas - API input type
+export const insertDictationSessionApiSchema = z.object({
+  visitId: z.string(),
+  providerId: z.string(),
+  rawTranscription: z.string(),
+  duration: z.number(),
+  startedAt: z.string(),
+  completedAt: z.string().optional(),
+  status: z.string().optional(),
+});
+
+// Dictation session schemas - internal type
 export const insertDictationSessionSchema = createInsertSchema(dictationSessions).omit({
   id: true,
   createdAt: true,
@@ -115,7 +136,21 @@ export const insertDictationSessionSchema = createInsertSchema(dictationSessions
 export type InsertDictationSession = z.infer<typeof insertDictationSessionSchema>;
 export type DictationSession = typeof dictationSessions.$inferSelect;
 
-// SOAP note schemas
+// SOAP note schemas - API input type
+export const insertSoapNoteApiSchema = z.object({
+  dictationSessionId: z.string(),
+  visitId: z.string(),
+  providerId: z.string(),
+  subjective: z.string().nullable().optional(),
+  objective: z.string().nullable().optional(),
+  assessment: z.string().nullable().optional(),
+  plan: z.string().nullable().optional(),
+  additionalNotes: z.string().nullable().optional(),
+  isGenerated: z.boolean().optional(),
+  generatedAt: z.string().optional(),
+});
+
+// SOAP note schemas - internal type
 export const insertSoapNoteSchema = createInsertSchema(soapNotes).omit({
   id: true,
   createdAt: true,
