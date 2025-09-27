@@ -2,7 +2,7 @@
 
 ## Overview
 
-HealthScribe is an AI-powered clinical dictation platform designed for healthcare providers to record patient visits and automatically generate structured SOAP notes. The application combines modern web technologies with healthcare-specific workflows to streamline clinical documentation while maintaining HIPAA compliance standards.
+MediScribe is an AI-powered clinical dictation platform designed for healthcare providers to record patient visits and automatically generate structured SOAP notes. The application combines modern web technologies with healthcare-specific workflows to streamline clinical documentation while maintaining HIPAA compliance standards.
 
 ## User Preferences
 

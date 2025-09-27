@@ -55,7 +55,7 @@ export default function App() {
                 <div className="flex items-center gap-4">
                   <SidebarTrigger data-testid="button-sidebar-toggle" />
                   <div>
-                    <h2 className="text-lg font-semibold">HealthScribe</h2>
+                    <h2 className="text-lg font-semibold">MediScribe</h2>
                     <p className="text-sm text-muted-foreground">Clinical Dictation Platform</p>
                   </div>
                 </div>
