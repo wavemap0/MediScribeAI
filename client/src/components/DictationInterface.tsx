@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Mic, MicOff, Square, Pause, Play } from "lucide-react";
+import { Mic, MicOff, Square, Pause, Play, AlertCircle } from "lucide-react";
 
 interface DictationInterfaceProps {
   onTranscriptionUpdate?: (text: string) => void;
@@ -17,7 +17,98 @@ export default function DictationInterface({
   const [isPaused, setIsPaused] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const [transcriptionText, setTranscriptionText] = useState("");
+  const [isSupported, setIsSupported] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  
   const intervalRef = useRef<NodeJS.Timeout>();
+  const recognitionRef = useRef<SpeechRecognition | null>(null);
+  const isListeningRef = useRef(false);
+  const isRecordingRef = useRef(false);
+  const isPausedRef = useRef(false);
+
+  // Initialize speech recognition once
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      
+      if (!SpeechRecognition) {
+        setIsSupported(false);
+        setError("Speech recognition is not supported in this browser. Please use Chrome, Edge, or Safari.");
+        return;
+      }
+      
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+      
+      recognition.onresult = (event) => {
+        let finalTranscript = '';
+        
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += transcript;
+          }
+        }
+        
+        if (finalTranscript) {
+          setTranscriptionText(prev => {
+            const newText = prev + ' ' + finalTranscript;
+            onTranscriptionUpdate?.(newText);
+            return newText;
+          });
+        }
+      };
+      
+      recognition.onerror = (event) => {
+        console.error('Speech recognition error:', event.error);
+        isListeningRef.current = false;
+        
+        if (event.error === 'no-speech') {
+          setError("No speech detected. Please try speaking closer to the microphone.");
+        } else if (event.error === 'not-allowed') {
+          setError("Microphone access denied. Please allow microphone access and try again.");
+        } else {
+          setError(`Speech recognition error: ${event.error}`);
+        }
+      };
+      
+      recognition.onend = () => {
+        isListeningRef.current = false;
+        // Auto-restart recognition if we're still recording and not paused
+        if (isRecordingRef.current && !isPausedRef.current) {
+          setTimeout(() => {
+            if (isRecordingRef.current && !isPausedRef.current && recognitionRef.current) {
+              try {
+                recognitionRef.current.start();
+                isListeningRef.current = true;
+              } catch (e) {
+                console.warn('Failed to restart recognition:', e);
+              }
+            }
+          }, 100);
+        }
+      };
+      
+      recognition.onstart = () => {
+        isListeningRef.current = true;
+        setError(null);
+      };
+      
+      recognitionRef.current = recognition;
+    }
+    
+    return () => {
+      if (recognitionRef.current && isListeningRef.current) {
+        recognitionRef.current.stop();
+        isListeningRef.current = false;
+      }
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+      }
+    };
+  }, []); // Empty dependency array - initialize only once
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -25,68 +116,118 @@ export default function DictationInterface({
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const startRecording = () => {
-    console.log('Starting dictation recording');
-    setIsRecording(true);
-    setIsPaused(false);
-    setRecordingTime(0);
-    setTranscriptionText("");
+  const startRecording = async () => {
+    if (!isSupported || !recognitionRef.current) {
+      setError("Speech recognition is not available");
+      return;
+    }
     
-    // Mock transcription updates
-    intervalRef.current = setInterval(() => {
-      setRecordingTime(prev => prev + 1);
+    try {
+      // Request microphone permission
+      await navigator.mediaDevices.getUserMedia({ audio: true });
       
-      // Simulate real-time transcription //todo: remove mock functionality
-      if (Math.random() > 0.7) {
-        const mockPhrases = [
-          "Patient presents with chief complaint of...",
-          "Blood pressure is elevated at...",
-          "Physical examination reveals...",
-          "Assessment shows signs of...",
-          "Plan includes medication adjustment..."
-        ];
-        const newText = transcriptionText + " " + mockPhrases[Math.floor(Math.random() * mockPhrases.length)];
-        setTranscriptionText(newText);
-        onTranscriptionUpdate?.(newText);
+      console.log('Starting dictation recording');
+      setError(null);
+      setIsRecording(true);
+      setIsPaused(false);
+      setRecordingTime(0);
+      setTranscriptionText("");
+      
+      // Update refs for stable state access
+      isRecordingRef.current = true;
+      isPausedRef.current = false;
+      
+      // Start timer
+      intervalRef.current = setInterval(() => {
+        setRecordingTime(prev => prev + 1);
+      }, 1000);
+      
+      // Start speech recognition if not already listening
+      if (!isListeningRef.current) {
+        try {
+          recognitionRef.current.start();
+        } catch (error) {
+          console.warn('Recognition already started or error:', error);
+        }
       }
-    }, 1000);
-    
-    onRecordingStateChange?.(true);
+      
+      onRecordingStateChange?.(true);
+    } catch (error) {
+      console.error('Error starting recording:', error);
+      setError("Microphone access denied. Please allow microphone access and try again.");
+      setIsRecording(false);
+    }
   };
 
   const pauseRecording = () => {
     console.log('Pausing dictation recording');
     setIsPaused(true);
+    isPausedRef.current = true;
+    
+    // Stop timer
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
+    }
+    
+    // Stop speech recognition
+    if (recognitionRef.current && isListeningRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch (error) {
+        console.warn('Error stopping recognition:', error);
+      }
     }
   };
 
   const resumeRecording = () => {
+    if (!recognitionRef.current || !isRecording) return;
+    
     console.log('Resuming dictation recording');
     setIsPaused(false);
+    isPausedRef.current = false;
+    setError(null);
+    
+    // Resume timer
     intervalRef.current = setInterval(() => {
       setRecordingTime(prev => prev + 1);
     }, 1000);
+    
+    // Resume speech recognition if not already listening
+    if (!isListeningRef.current) {
+      try {
+        recognitionRef.current.start();
+      } catch (error) {
+        console.warn('Error resuming recognition:', error);
+        setError("Failed to resume recording. Please try again.");
+      }
+    }
   };
 
   const stopRecording = () => {
     console.log('Stopping dictation recording');
     setIsRecording(false);
     setIsPaused(false);
+    
+    // Update refs to stop auto-restart
+    isRecordingRef.current = false;
+    isPausedRef.current = false;
+    
+    // Stop timer
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
     }
+    
+    // Stop speech recognition
+    if (recognitionRef.current && isListeningRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch (error) {
+        console.warn('Error stopping recognition:', error);
+      }
+    }
+    
     onRecordingStateChange?.(false);
   };
-
-  useEffect(() => {
-    return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-      }
-    };
-  }, []);
 
   return (
     <Card className="w-full max-w-2xl">
@@ -159,6 +300,30 @@ export default function DictationInterface({
                 }}
               />
             ))}
+          </div>
+        )}
+
+        {/* Error Display */}
+        {error && (
+          <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-md">
+            <div className="flex items-center gap-2 text-destructive">
+              <AlertCircle className="h-4 w-4" />
+              <p className="text-sm font-medium">Recording Error</p>
+            </div>
+            <p className="text-sm text-destructive/80 mt-1" data-testid="text-error-message">{error}</p>
+          </div>
+        )}
+
+        {/* Browser Support Warning */}
+        {!isSupported && (
+          <div className="p-4 bg-warning/10 border border-warning/20 rounded-md">
+            <div className="flex items-center gap-2 text-warning">
+              <AlertCircle className="h-4 w-4" />
+              <p className="text-sm font-medium">Browser Not Supported</p>
+            </div>
+            <p className="text-sm text-warning/80 mt-1">
+              Speech recognition requires Chrome, Edge, or Safari. Firefox is not supported.
+            </p>
           </div>
         )}
 

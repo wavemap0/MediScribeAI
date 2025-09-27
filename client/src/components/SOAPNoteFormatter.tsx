@@ -27,26 +27,49 @@ export default function SOAPNoteFormatter({
   const [soapNote, setSOAPNote] = useState<SOAPNote | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // Mock SOAP note generation //todo: remove mock functionality
   const generateSOAPNote = async () => {
     if (!rawTranscription.trim()) return;
     
     setIsProcessing(true);
-    console.log('Generating SOAP note from transcription');
+    console.log('Generating SOAP note from transcription using AI');
     
-    // Simulate API processing delay
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    // Mock formatted SOAP note
-    const mockSOAP: SOAPNote = {
-      subjective: "Patient presents with chief complaint of persistent headaches for the past 3 days. Describes pain as throbbing, located in bilateral temporal regions. Rates pain as 7/10. Reports associated nausea but no vomiting. No visual changes or aura noted.",
-      objective: "Vital signs: BP 132/84, HR 78, RR 16, Temp 98.6°F. Patient appears comfortable, alert and oriented x3. HEENT: PERRLA, no neck stiffness. Neurologic exam grossly normal. No focal deficits noted.",
-      assessment: "Primary diagnosis: Tension-type headache. Differential includes migraine without aura, medication overuse headache. Blood pressure slightly elevated, consider monitoring.",
-      plan: "1. Ibuprofen 600mg TID x 5 days\n2. Recommend headache diary\n3. RTC in 1 week if no improvement\n4. Follow-up BP check in 2 weeks\n5. Patient education on headache triggers"
-    };
-    
-    setSOAPNote(mockSOAP);
-    setIsProcessing(false);
+    try {
+      const response = await fetch('/api/dictation/generate-soap', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          transcription: rawTranscription,
+          patientContext: {
+            name: patientName,
+            visitType: "Clinical Visit",
+            visitDate: visitDate.toISOString()
+          }
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const soapData = await response.json();
+      setSOAPNote(soapData);
+      
+    } catch (error) {
+      console.error('Error generating SOAP note:', error);
+      
+      // Fallback to basic formatting if AI fails
+      const fallbackSOAP: SOAPNote = {
+        subjective: `Patient visit transcription: ${rawTranscription.substring(0, 200)}${rawTranscription.length > 200 ? '...' : ''}`,
+        objective: "Physical examination and vital signs as documented in transcription.",
+        assessment: "Clinical assessment pending review of transcription details.",
+        plan: "Treatment plan to be determined based on clinical findings."
+      };
+      setSOAPNote(fallbackSOAP);
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const copyToClipboard = async () => {
