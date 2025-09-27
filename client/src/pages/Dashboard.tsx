@@ -3,74 +3,85 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import PatientVisitCard from "@/components/PatientVisitCard";
 import { CalendarDays, Mic, FileText, Users, Clock, TrendingUp } from "lucide-react";
+import { useProviderVisits } from "@/hooks/useVisits";
+import { useStartDictationSession } from "@/hooks/useDictation";
+import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 
 export default function Dashboard() {
-  // Mock data for dashboard //todo: remove mock functionality
+  const [location, navigate] = useLocation();
+  const { toast } = useToast();
+  
+  // Use the test provider ID from our seeded data
+  const providerId = "provider-1";
+  const { data: visits, isLoading, error } = useProviderVisits(providerId);
+  const startDictationMutation = useStartDictationSession();
+
+  // Filter today's visits
+  const today = new Date();
+  const todayVisits = visits?.filter(visit => {
+    const visitDate = new Date(visit.visitDate);
+    return visitDate.toDateString() === today.toDateString();
+  }) || [];
+
+  // Calculate stats from real data
   const stats = [
     {
       title: "Today's Appointments",
-      value: "8",
-      change: "+2 from yesterday",
+      value: todayVisits.length.toString(),
+      change: `${visits?.length || 0} total`,
       icon: CalendarDays,
       color: "text-chart-1"
     },
     {
       title: "Active Dictations", 
-      value: "3",
-      change: "2 pending review",
+      value: todayVisits.filter(v => v.status === "in-progress").length.toString(),
+      change: "in progress",
       icon: Mic,
       color: "text-destructive"
     },
     {
       title: "Completed Notes",
-      value: "12",
-      change: "+5 today",
+      value: todayVisits.filter(v => v.status === "completed").length.toString(),
+      change: "today",
       icon: FileText,
       color: "text-chart-3"
     },
     {
       title: "Total Patients",
-      value: "147",
-      change: "+3 this week",
+      value: new Set(visits?.map(v => v.patientId) || []).size.toString(),
+      change: "unique patients",
       icon: Users,
       color: "text-chart-4"
     }
   ];
 
-  const todayPatients = [
-    {
-      patientName: "Sarah Johnson",
-      patientId: "PT-2024-001",
-      visitType: "Annual Physical",
-      appointmentTime: new Date('2024-03-15T10:30:00'),
-      chiefComplaint: "Routine annual checkup and medication review",
-      status: "scheduled" as const
-    },
-    {
-      patientName: "Michael Chen", 
-      patientId: "PT-2024-002",
-      visitType: "Follow-up",
-      appointmentTime: new Date('2024-03-15T11:00:00'),
-      chiefComplaint: "Persistent headaches, follow-up on treatment",
-      status: "in-progress" as const
-    },
-    {
-      patientName: "Emily Davis",
-      patientId: "PT-2024-003", 
-      visitType: "Consultation",
-      appointmentTime: new Date('2024-03-15T11:30:00'),
-      chiefComplaint: "Back pain after lifting injury",
-      status: "scheduled" as const
-    },
-    {
-      patientName: "Robert Kim",
-      patientId: "PT-2024-004",
-      visitType: "Urgent Care",
-      appointmentTime: new Date('2024-03-15T12:00:00'),
-      chiefComplaint: "Acute chest pain, needs immediate evaluation",
-      status: "scheduled" as const
+  const handleStartDictation = async (visitId: string) => {
+    try {
+      await startDictationMutation.mutateAsync({
+        visitId,
+        providerId
+      });
+      
+      toast({
+        title: "Dictation Started",
+        description: "Redirecting to dictation interface...",
+      });
+      
+      // Navigate to dictation page with visit ID
+      navigate(`/dictation/${visitId}`);
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to start dictation session",
+        variant: "destructive",
+      });
     }
-  ];
+  };
+
+  const handleViewNotes = (visitId: string) => {
+    navigate(`/notes/${visitId}`);
+  };
 
   const recentActivity = [
     {
@@ -138,14 +149,33 @@ export default function Dashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {todayPatients.map((patient) => (
-                <PatientVisitCard
-                  key={patient.patientId}
-                  {...patient}
-                  onStartDictation={() => console.log(`Starting dictation for ${patient.patientName}`)}
-                  onViewNotes={() => console.log(`Viewing notes for ${patient.patientName}`)}
-                />
-              ))}
+              {isLoading ? (
+                <div className="text-center py-4 text-muted-foreground">
+                  Loading visits...
+                </div>
+              ) : error ? (
+                <div className="text-center py-4 text-destructive">
+                  Error loading visits
+                </div>
+              ) : todayVisits.length === 0 ? (
+                <div className="text-center py-4 text-muted-foreground">
+                  No visits scheduled for today
+                </div>
+              ) : (
+                todayVisits.map((visit) => (
+                  <PatientVisitCard
+                    key={visit.id}
+                    patientName={`${visit.patient.firstName} ${visit.patient.lastName}`}
+                    patientId={visit.patient.id}
+                    visitType={visit.visitType}
+                    appointmentTime={new Date(visit.visitDate)}
+                    chiefComplaint={visit.chiefComplaint || undefined}
+                    status={visit.status as 'scheduled' | 'in-progress' | 'completed' | 'cancelled'}
+                    onStartDictation={() => handleStartDictation(visit.id)}
+                    onViewNotes={() => handleViewNotes(visit.id)}
+                  />
+                ))
+              )}
             </CardContent>
           </Card>
         </div>

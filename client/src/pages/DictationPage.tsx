@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useParams } from "wouter";
 import DictationInterface from "@/components/DictationInterface";
 import SOAPNoteFormatter from "@/components/SOAPNoteFormatter";
 import PatientVisitCard from "@/components/PatientVisitCard";
@@ -6,17 +7,33 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { FileText } from "lucide-react";
+import { useVisit } from "@/hooks/useVisits";
+import { useCompleteDictationSession } from "@/hooks/useDictation";
+import { useToast } from "@/hooks/use-toast";
 
 export default function DictationPage() {
+  const { visitId } = useParams<{ visitId: string }>();
   const [currentTranscription, setCurrentTranscription] = useState("");
   const [isRecording, setIsRecording] = useState(false);
+  const [sessionStartTime, setSessionStartTime] = useState<Date | null>(null);
 
-  // Mock current patient data //todo: remove mock functionality
-  const currentPatient = {
+  const { toast } = useToast();
+  const { data: visit, isLoading, error } = useVisit(visitId || "");
+  const completeDictationMutation = useCompleteDictationSession();
+
+  // Use either visit data from params or fallback to test data
+  const currentPatient = visit ? {
+    patientName: `${visit.patient.firstName} ${visit.patient.lastName}`,
+    patientId: visit.patient.id,
+    visitType: visit.visitType,
+    appointmentTime: new Date(visit.visitDate),
+    chiefComplaint: visit.chiefComplaint || undefined,
+    status: visit.status as 'scheduled' | 'in-progress' | 'completed' | 'cancelled'
+  } : {
     patientName: "Sarah Johnson",
-    patientId: "PT-2024-001", 
+    patientId: "patient-1", 
     visitType: "Annual Physical",
-    appointmentTime: new Date('2024-03-15T10:30:00'),
+    appointmentTime: new Date(),
     chiefComplaint: "Routine annual checkup and medication review",
     status: "in-progress" as const
   };
@@ -27,6 +44,51 @@ export default function DictationPage() {
 
   const handleRecordingStateChange = (recording: boolean) => {
     setIsRecording(recording);
+    
+    // Track session start time
+    if (recording && !sessionStartTime) {
+      setSessionStartTime(new Date());
+    }
+  };
+
+  const handleCompleteDictation = async () => {
+    if (!currentTranscription.trim() || !visitId || !visit) {
+      toast({
+        title: "Error",
+        description: "No transcription available or visit not found",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const duration = sessionStartTime ? 
+        Math.floor((Date.now() - sessionStartTime.getTime()) / 1000) : 0;
+
+      await completeDictationMutation.mutateAsync({
+        visitId,
+        providerId: "provider-1", // Using test provider ID
+        transcription: currentTranscription,
+        duration,
+        startedAt: sessionStartTime?.toISOString() || new Date().toISOString(),
+      });
+
+      toast({
+        title: "Success",
+        description: "Dictation completed and SOAP note generated",
+      });
+
+      // Clear the transcription
+      setCurrentTranscription("");
+      setSessionStartTime(null);
+
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to complete dictation session",
+        variant: "destructive",
+      });
+    }
   };
 
   return (

@@ -17,8 +17,10 @@ function Router() {
       <Route path="/" component={Dashboard} />
       <Route path="/schedule" component={Schedule} />
       <Route path="/dictation/new" component={DictationPage} />
+      <Route path="/dictation/:visitId" component={DictationPage} />
       <Route path="/dictations" component={DictationPage} />
       <Route path="/notes" component={() => <div className="p-6"><h1>Patient Notes</h1><p>Coming soon...</p></div>} />
+      <Route path="/notes/:visitId" component={() => <div className="p-6"><h1>Patient Notes</h1><p>Coming soon...</p></div>} />
       <Route path="/patients" component={() => <div className="p-6"><h1>Patients</h1><p>Coming soon...</p></div>} />
       <Route path="/visits/recent" component={() => <div className="p-6"><h1>Recent Visits</h1><p>Coming soon...</p></div>} />
       <Route path="/settings" component={() => <div className="p-6"><h1>Settings</h1><p>Coming soon...</p></div>} />
