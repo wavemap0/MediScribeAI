@@ -9,6 +9,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import Dashboard from "@/pages/Dashboard";
 import DictationPage from "@/pages/DictationPage";
 import SoapNotesPage from "@/pages/SoapNotesPage";
+import PatientHistoryPage from "@/pages/PatientHistoryPage";
 import Schedule from "@/pages/Schedule";
 import NotFound from "@/pages/not-found";
 
@@ -23,6 +24,7 @@ function Router() {
       <Route path="/notes" component={SoapNotesPage} />
       <Route path="/notes/:visitId" component={() => <div className="p-6"><h1>Patient Notes</h1><p>Coming soon...</p></div>} />
       <Route path="/patients" component={() => <div className="p-6"><h1>Patients</h1><p>Coming soon...</p></div>} />
+      <Route path="/patient/:patientId/history" component={PatientHistoryPage} />
       <Route path="/visits/recent" component={() => <div className="p-6"><h1>Recent Visits</h1><p>Coming soon...</p></div>} />
       <Route path="/settings" component={() => <div className="p-6"><h1>Settings</h1><p>Coming soon...</p></div>} />
       <Route component={NotFound} />

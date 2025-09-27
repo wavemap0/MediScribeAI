@@ -267,6 +267,17 @@ export class MemStorage implements IStorage {
     );
   }
 
+  async getDictationSessionsByPatient(patientId: string): Promise<DictationSession[]> {
+    // Get all visits for this patient first
+    const patientVisits = await this.getVisitsByPatient(patientId);
+    const visitIds = patientVisits.map(visit => visit.id);
+    
+    // Get all dictation sessions for these visits
+    return Array.from(this.dictationSessions.values()).filter(
+      (session) => visitIds.includes(session.visitId),
+    );
+  }
+
   async createDictationSession(insertSession: InsertDictationSession): Promise<DictationSession> {
     const id = randomUUID();
     const session: DictationSession = { 
@@ -309,6 +320,17 @@ export class MemStorage implements IStorage {
   async getSoapNotesByProvider(providerId: string): Promise<SoapNote[]> {
     return Array.from(this.soapNotes.values()).filter(
       (note) => note.providerId === providerId,
+    );
+  }
+
+  async getSoapNotesByPatient(patientId: string): Promise<SoapNote[]> {
+    // Get all visits for this patient first
+    const patientVisits = await this.getVisitsByPatient(patientId);
+    const visitIds = patientVisits.map(visit => visit.id);
+    
+    // Get all SOAP notes for these visits
+    return Array.from(this.soapNotes.values()).filter(
+      (note) => visitIds.includes(note.visitId),
     );
   }
 

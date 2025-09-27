@@ -90,6 +90,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/visits/patient/:patientId', async (req, res) => {
+    try {
+      const visits = await storage.getVisitsByPatient(req.params.patientId);
+      res.json(visits);
+    } catch (error) {
+      console.error('Error fetching patient visits:', error);
+      res.status(500).json({ error: 'Failed to fetch patient visits' });
+    }
+  });
+
   app.get('/api/visits/:id', async (req, res) => {
     try {
       const visit = await storage.getVisit(req.params.id);
@@ -159,6 +169,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching dictation sessions:', error);
       res.status(500).json({ error: 'Failed to fetch dictation sessions' });
+    }
+  });
+
+  app.get('/api/dictation-sessions/patient/:patientId', async (req, res) => {
+    try {
+      const sessions = await storage.getDictationSessionsByPatient(req.params.patientId);
+      res.json(sessions);
+    } catch (error) {
+      console.error('Error fetching patient dictation sessions:', error);
+      res.status(500).json({ error: 'Failed to fetch patient dictation sessions' });
     }
   });
 
@@ -240,6 +260,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching provider SOAP notes:', error);
       res.status(500).json({ error: 'Failed to fetch SOAP notes' });
+    }
+  });
+
+  app.get('/api/soap-notes/patient/:patientId', async (req, res) => {
+    try {
+      const notes = await storage.getSoapNotesByPatient(req.params.patientId);
+      res.json(notes);
+    } catch (error) {
+      console.error('Error fetching patient SOAP notes:', error);
+      res.status(500).json({ error: 'Failed to fetch patient SOAP notes' });
     }
   });
 
