@@ -306,6 +306,12 @@ export class MemStorage implements IStorage {
     );
   }
 
+  async getSoapNotesByProvider(providerId: string): Promise<SoapNote[]> {
+    return Array.from(this.soapNotes.values()).filter(
+      (note) => note.providerId === providerId,
+    );
+  }
+
   async createSoapNote(insertNote: InsertSoapNote): Promise<SoapNote> {
     const id = randomUUID();
     const note: SoapNote = { 

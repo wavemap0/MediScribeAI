@@ -133,10 +133,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = insertVisitApiSchema.partial().parse(req.body);
       
       // Convert string dates to Date objects if present
-      const visitData = {
-        ...validatedData,
-        ...(validatedData.visitDate && { visitDate: new Date(validatedData.visitDate) }),
+      const visitData: any = {
+        ...validatedData
       };
+      if (validatedData.visitDate) {
+        visitData.visitDate = new Date(validatedData.visitDate);
+      }
       
       const visit = await storage.updateVisit(req.params.id, visitData);
       if (!visit) {
@@ -178,11 +180,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = insertDictationSessionApiSchema.parse(req.body);
       
       // Convert string dates to Date objects
-      const sessionData = {
+      const sessionData: any = {
         ...validatedData,
-        startedAt: new Date(validatedData.startedAt),
-        ...(validatedData.completedAt && { completedAt: new Date(validatedData.completedAt) }),
+        startedAt: new Date(validatedData.startedAt)
       };
+      if (validatedData.completedAt) {
+        sessionData.completedAt = new Date(validatedData.completedAt);
+      }
       
       const session = await storage.createDictationSession(sessionData);
       res.status(201).json(session);
@@ -197,11 +201,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = insertDictationSessionApiSchema.partial().parse(req.body);
       
       // Convert string dates to Date objects if present
-      const sessionData = {
-        ...validatedData,
-        ...(validatedData.startedAt && { startedAt: new Date(validatedData.startedAt) }),
-        ...(validatedData.completedAt && { completedAt: new Date(validatedData.completedAt) }),
+      const sessionData: any = {
+        ...validatedData
       };
+      if (validatedData.startedAt) {
+        sessionData.startedAt = new Date(validatedData.startedAt);
+      }
+      if (validatedData.completedAt) {
+        sessionData.completedAt = new Date(validatedData.completedAt);
+      }
       
       const session = await storage.updateDictationSession(req.params.id, sessionData);
       if (!session) {
@@ -225,6 +233,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/soap-notes/provider/:providerId', async (req, res) => {
+    try {
+      const notes = await storage.getSoapNotesByProvider(req.params.providerId);
+      res.json(notes);
+    } catch (error) {
+      console.error('Error fetching provider SOAP notes:', error);
+      res.status(500).json({ error: 'Failed to fetch SOAP notes' });
+    }
+  });
+
   app.get('/api/soap-notes/:id', async (req, res) => {
     try {
       const note = await storage.getSoapNote(req.params.id);
@@ -243,10 +261,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = insertSoapNoteApiSchema.parse(req.body);
       
       // Convert string dates to Date objects if present
-      const noteData = {
-        ...validatedData,
-        ...(validatedData.generatedAt && { generatedAt: new Date(validatedData.generatedAt) }),
+      const noteData: any = {
+        ...validatedData
       };
+      if (validatedData.generatedAt) {
+        noteData.generatedAt = new Date(validatedData.generatedAt);
+      }
       
       const note = await storage.createSoapNote(noteData);
       res.status(201).json(note);
@@ -261,10 +281,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = insertSoapNoteApiSchema.partial().parse(req.body);
       
       // Convert string dates to Date objects if present
-      const noteData = {
-        ...validatedData,
-        ...(validatedData.generatedAt && { generatedAt: new Date(validatedData.generatedAt) }),
+      const noteData: any = {
+        ...validatedData
       };
+      if (validatedData.generatedAt) {
+        noteData.generatedAt = new Date(validatedData.generatedAt);
+      }
       
       const note = await storage.updateSoapNote(req.params.id, noteData);
       if (!note) {
@@ -332,7 +354,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         objective: soapNoteData.objective || null,
         assessment: soapNoteData.assessment || null,
         plan: soapNoteData.plan || null,
-        additionalNotes: soapNoteData.additionalNotes || null,
+        additionalNotes: null,
         isGenerated: true,
         generatedAt: new Date()
       });

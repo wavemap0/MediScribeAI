@@ -43,6 +43,7 @@ export function useCompleteDictationSession() {
       queryClient.invalidateQueries({ queryKey: ['/api/visits'] });
       queryClient.invalidateQueries({ queryKey: ['/api/visits/provider'] });
       queryClient.invalidateQueries({ queryKey: ['/api/soap-notes'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/soap-notes/provider'] });
     },
   });
 }
